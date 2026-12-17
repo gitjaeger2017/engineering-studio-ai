@@ -15,18 +15,21 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from queue import SimpleQueue
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from engineering_studio.agents.orchestrator import STAGE_MODEL_ENV_VAR, STAGE_ORDER
 from engineering_studio.fireworks_client import ModelUnavailableError
 
 _LOGGER = logging.getLogger("engineering_studio")
+_RUN_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 
 # WHAT: Swap in the deterministic, no-network fake pipeline when explicitly
 # opted into via ENGINEERING_STUDIO_FAKE_PIPELINE=1.
@@ -74,6 +77,10 @@ class RunState:
         run_id (str): Opaque, URL-safe identifier.
         product_brief (str): The one-sentence brief this run was launched with.
         status (str): "pending" | "running" | "done" | "error".
+        detail (str | None): Terminal-state explanation — the exception
+            message when status is "error", otherwise None. Persisted here
+            (not just published over SSE) so it survives a dropped/missed
+            connection and is retrievable later via list_runs()/get().
         created_at (float): Unix timestamp the run was created.
         stages (dict[str, StageState]): One entry per STAGE_ORDER id.
     """
@@ -81,6 +88,7 @@ class RunState:
     run_id: str
     product_brief: str
     status: str = "pending"
+    detail: str | None = None
     created_at: float = field(default_factory=time.time)
     stages: dict[str, StageState] = field(
         default_factory=lambda: {name: StageState() for name in STAGE_ORDER}
@@ -99,6 +107,7 @@ class RunState:
             "run_id": self.run_id,
             "product_brief": self.product_brief,
             "status": self.status,
+            "detail": self.detail,
             "created_at": self.created_at,
             "stage_order": list(STAGE_ORDER),
             "stages": {
@@ -140,18 +149,27 @@ class RunStore:
             return run.to_dict() if run else None
 
     def artifact_path(self, run_id: str, stage: str) -> Path | None:
-        """WHAT: Resolves a stage's artifact file if the run exists and it
-        has been written.
+        """WHAT: Locate a declared stage's regular artifact file.
 
-        RETURNS:
-            Path | None: The output.md path, or None if the run or file
-                does not exist.
+        WHY: Preview and download must address only the registered run's
+        exact slot in the workflow's stage catalog.
+        HOW: Validate both selectors, anchor at the configured root, and
+        compare the resolved slot component by component. Unavailable
+        lookups return None. The namespace must stay stable through reading.
         """
+        if stage not in STAGE_ORDER or _RUN_ID_PATTERN.fullmatch(run_id) is None:
+            return None
         with self._lock:
             if run_id not in self._runs:
                 return None
-        candidate = RUNS_ROOT / run_id / "artifacts" / stage / "output.md"
-        return candidate if candidate.exists() else None
+        try:
+            root = RUNS_ROOT.resolve(strict=True)
+            candidate = root / run_id / "artifacts" / stage / "output.md"
+            if candidate.resolve(strict=True).parts != candidate.parts:
+                return None
+            return candidate if candidate.is_file() else None
+        except OSError:
+            return None
 
     def start_run(self, product_brief: str) -> str:
         """WHAT: Registers a new run and launches it on a background thread.
@@ -225,6 +243,7 @@ class RunStore:
         with self._lock:
             run = self._runs[run_id]
             run.status = status
+            run.detail = detail
             self._persist_locked(run)
         self._publish(run_id, {"type": "run", "status": status, "detail": detail})
 
@@ -238,17 +257,21 @@ class RunStore:
         the bookkeeping around them (status, timestamps, which models ran)
         survive too, so `load_from_disk()` can rehydrate it at startup.
 
-        HOW: Caller must already hold `self._lock` — this both prevents a
-        torn/interleaved write when two stages finish near-simultaneously
-        and keeps the write on the same thread that just computed `run`'s
-        new state (no second read-modify-write race). Best-effort: a
-        write failure (e.g. disk full) is logged, never raised, since
-        losing persistence must never crash a live pipeline run.
+        HOW: The caller holds the store lock, so publications are serialized.
+        Write and close a private staging file on the same filesystem, then
+        replace the canonical path in one operation. A staging or replacement
+        failure leaves the previous snapshot intact. I/O failures are logged
+        without stopping the live pipeline. This provides atomic visibility
+        on filesystems with atomic replacement; no fsync is performed.
         """
         path = RUNS_ROOT / run.run_id / "run.json"
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(run.to_dict()), encoding="utf-8")
+            snapshot = json.dumps(run.to_dict())
+            with TemporaryDirectory(dir=path.parent, prefix=".run-state-") as directory:
+                staged = Path(directory) / path.name
+                staged.write_text(snapshot, encoding="utf-8")
+                os.replace(staged, path)
         except OSError:
             _LOGGER.warning("failed to persist run state for %s", run.run_id, exc_info=True)
 
@@ -283,6 +306,7 @@ class RunStore:
                 run_id=data.get("run_id", run_dir.name),
                 product_brief=data.get("product_brief", ""),
                 status=data.get("status", "error"),
+                detail=data.get("detail"),
                 created_at=data.get("created_at", 0.0),
                 models=data.get("models", {}),
             )
@@ -301,6 +325,8 @@ class RunStore:
                 )
             if run.status == "running":
                 run.status = "error"
+                if run.detail is None:
+                    run.detail = "Interrupted by a server restart before this run finished."
 
             with self._lock:
                 self._runs[run.run_id] = run

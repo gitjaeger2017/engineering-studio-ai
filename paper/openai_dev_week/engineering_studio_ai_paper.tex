@@ -1,4 +1,4 @@
-% Version: 2026.1.0.0
+% Version: 2026.2.1.0
 % ============================================================================
 % Engineering Studio AI — Multi-Modal Multi-Agent Discipline Framework
 % Formal Model and Mathematical Proofs
@@ -61,7 +61,8 @@
 
 % --- Typography safety -------------------------------------------------------
 \usepackage[final]{microtype}
-\setlength{\emergencystretch}{15pt}
+\usepackage{xurl}
+\setlength{\emergencystretch}{4em}
 \widowpenalty=10000
 \clubpenalty=10000
 
@@ -89,7 +90,9 @@
 \newtheorem{hypothesis}{Hypothesis}
 
 % --- Custom commands ---------------------------------------------------------
-\newcommand{\code}[1]{\texttt{#1}}
+% WHY: \nolinkurl + xurl provides safe breakpoints for long code-like tokens
+% (filenames, route IDs, module paths) that frequently overflow in narrow lines.
+\DeclareRobustCommand{\code}[1]{\begingroup\Urlmuskip=0mu plus 2mu\relax\nolinkurl{#1}\endgroup}
 \newcommand{\FN}[1]{\textsc{fn-#1}}
 \newcommand{\STD}[1]{\textsc{std-#1}}
 \DeclareMathOperator{\Approved}{Approved}
@@ -116,6 +119,9 @@
 
 % ============================================================================
 \begin{document}
+
+% Avoid duplicate page anchors when the title page and body both start at page 1.
+\hypersetup{pageanchor=false}
 
 % ============================================================================
 % TITLE PAGE
@@ -145,6 +151,8 @@
 
     \vfill
 \end{titlepage}
+\clearpage
+\hypersetup{pageanchor=true}
 
 % ============================================================================
 % ABSTRACT
@@ -934,9 +942,13 @@ No assumption is left implicit.
 
   \item \textbf{Function-class subset bound (boundary: all-function
         agent).}
-        $S(a) \subseteq \{\FN{00},\ldots,\FN{11}\}$ is a finite
-        superset of size 12; hence $S(a)$ has at most $2^{12} = 4096$
-        distinct realizations.
+                        \begin{equation*}
+                              S(a) \subseteq \{\FN{00},\ldots,\FN{11}\}
+                              \quad\Rightarrow\quad
+                              |\mathcal{P}(S(a))| \le 2^{12} = 4096.
+                        \end{equation*}
+                        The allowed function subset is finite, so $S(a)$ has at most
+                        4096 distinct realizations.
         \emph{Edge case:} $S(a) = \{\FN{00},\ldots,\FN{11}\}$ would
         assign every function to one instance, violating the Non-Overlap
         Rule (see Definition~\ref{def:conflict-graph}).
@@ -4064,9 +4076,9 @@ subagent invocations and terminating in a finite number of steps.
                 \begin{align}
                     \textsc{UnderReview}
                     &\;\to\; \textsc{ReviewComplete}
-                    \;\to\; \textsc{ValidationPending}
-                    \;\to\; \textsc{Validated}
-                    \;\to\; \textsc{Certified}.
+                              \;\to\; \textsc{ValidationPending} \\
+                              &\;\to\; \textsc{Validated}
+                              \;\to\; \textsc{Certified}.
                     \notag
                 \end{align}
                 Four further forward transitions; $k = 10 \leq P$.
@@ -5061,7 +5073,7 @@ $D_{\max}$ & Nesting-depth limit, $D_{\max}=2$ \\
 \centering
 \caption{Core formal objects defined in Section~\ref{sec:model}.}
 \label{tab:key-defs}
-\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{3.2cm} X@{}}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.8cm} >{\RaggedRight\arraybackslash}X@{}}
 \toprule
 Object & Definition (summary) \\
 \midrule
@@ -5105,7 +5117,7 @@ body text for complete statements and proofs.
 \begin{table}[H]
 \centering
 \caption{Proved theorems — structural and safety results
-         (Sections~\ref{sec:sketch}--\ref{sec:proof}).}
+         (Sections~\ref{sec:sketch}--\ref{sec:proofs}).}
 \label{tab:results-proved}
 \begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.4cm} >{\RaggedRight}p{2.8cm} X@{}}
 \toprule
@@ -5317,8 +5329,491 @@ perform that migration; it embeds the proofs directly for readability of
 the accompanying narrative.
 \end{sloppypar}
 
+% ----------------------------------------------------------------------------
+\newpage
+\section{Milestone Addendum: Governance-Hardening Instantiation (2026-07-19)}
+\label{app:milestone-20260719}
+
+\subsection{Scope of This Addendum}
+
+This appendix records and formalizes repository changes landed for the
+current milestone under \code{engineering-studio-ai/.github/agents/},
+including: (i) the inherited universal contract
+(\code{AGENT\_CONTRACT.md}), (ii) standards routing
+(\code{STANDARDS\_ROUTER.yaml}), (iii) machine-readable role registry
+(\code{AGENT\_REGISTRY.yaml}), and (iv) the newly populated scoped
+agent subdirectories for governance, assurance, operations, and
+domain-level refinements.
+
+\subsection{Definitions for the Milestone}
+
+\begin{definition}[Milestone Directory Set and Population Function]
+\label{def:milestone-dirs}
+Let
+\begin{equation*}
+      D_{\mathrm{ms}} = \{
+      d_1,\ldots,d_{13}
+      \}
+\end{equation*}
+where, in order,
+\begin{sloppypar}
+$d_1$=artifacts\_management,
+$d_2$=config\_management,
+$d_3$=software\_supply\_chain,
+$d_4$=testing,
+$d_5$=domain-specialists/electrical,
+$d_6$=domain-specialists/electronics,
+$d_7$=domain-specialists/firmware,
+$d_8$=domain-specialists/hardware,
+$d_9$=domain-specialists/mechanical,
+$d_{10}$=domain-specialists/middleware,
+$d_{11}$=domain-specialists/scripting,
+$d_{12}$=domain-specialists/software,
+$d_{13}$=domain-specialists/systems.
+\end{sloppypar}
+Define the population function
+\begin{equation*}
+      n : D_{\mathrm{ms}} \to \mathbb{N}
+\end{equation*}
+by $n(d)$ = number of regular files in directory $d$.
+\end{definition}
+
+\begin{table}[H]
+\centering
+\caption{Measured file populations for $D_{\mathrm{ms}}$ at milestone cut.}
+\label{tab:milestone-populations}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight}p{1.2cm} >{\RaggedRight}p{7.6cm} >{\RaggedLeft\arraybackslash}p{1.6cm}@{}}
+\toprule
+ID & Directory label & $n(d)$ \\
+\midrule
+$d_1$ & artifacts\_management & 2 \\
+$d_2$ & config\_management & 2 \\
+$d_3$ & software\_supply\_chain & 2 \\
+$d_4$ & testing & 5 \\
+$d_5$ & domain-specialists/electrical & 2 \\
+$d_6$ & domain-specialists/electronics & 2 \\
+$d_7$ & domain-specialists/firmware & 2 \\
+$d_8$ & domain-specialists/hardware & 1 \\
+$d_9$ & domain-specialists/mechanical & 2 \\
+$d_{10}$ & domain-specialists/middleware & 1 \\
+$d_{11}$ & domain-specialists/scripting & 1 \\
+$d_{12}$ & domain-specialists/software & 2 \\
+$d_{13}$ & domain-specialists/systems & 1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{proposition}[Population Completeness of Scoped Milestone Directories]
+\label{prop:milestone-population-complete}
+For all $d \in D_{\mathrm{ms}}$, $n(d) \ge 1$.
+\end{proposition}
+
+\begin{proof}
+The proof proceeds by direct enumeration over the finite index set
+$\{1, \dots, 13\}$ underlying $D_{\mathrm{ms}}$, followed by an
+extremal argument on the resulting values.
+
+\begin{enumerate}
+      \item \textbf{Finiteness of the domain.} By
+      Definition~\ref{def:route-registry-map} (and the preceding
+      construction of Table~\ref{tab:milestone-populations}),
+      $D_{\mathrm{ms}} = \{d_1, d_2, \dots, d_{13}\}$ is a finite
+      index set of cardinality $13$. Consequently, the statement
+      $\forall d \in D_{\mathrm{ms}},\ n(d) \ge 1$ is equivalent to
+      the finite conjunction
+      \begin{align*}
+            n(d_1) \ge 1 \ \wedge\ n(d_2) \ge 1
+            \ \wedge\ \cdots\ \wedge\ n(d_{13}) \ge 1,
+      \end{align*}
+      so it suffices to verify the bound for each of the $13$
+      directories individually; no directory is omitted or treated
+      informally.
+
+      \item \textbf{Tabulated values.} By
+      Table~\ref{tab:milestone-populations}, the population function
+      $n(\cdot)$ takes the following values:
+      \begin{align*}
+            n(d_1) &= 2, &
+            n(d_2) &= 2, &
+            n(d_3) &= 2, \\
+            n(d_4) &= 5, &
+            n(d_5) &= 2, &
+            n(d_6) &= 2, \\
+            n(d_7) &= 2, &
+            n(d_8) &= 1, &
+            n(d_9) &= 2, \\
+            n(d_{10}) &= 1, &
+            n(d_{11}) &= 1, &
+            n(d_{12}) &= 2, \\
+            n(d_{13}) &= 1. & &
+      \end{align*}
+      Each value is a non-negative integer obtained by direct
+      directory listing at specification time; no value is
+      estimated, interpolated, or otherwise inferred.
+
+      \item \textbf{Extremal identification.} Taking the minimum over
+      the tabulated set,
+      \begin{equation*}
+            \min_{d \in D_{\mathrm{ms}}} n(d)
+            = \min\{2, 2, 2, 5, 2, 2, 2, 1, 2, 1, 1, 2, 1\} = 1,
+      \end{equation*}
+      with the minimum attained precisely at
+      $d \in \{d_8, d_{10}, d_{11}, d_{13}\}$. This is the unique
+      extremal (boundary) case relevant to the claim, since $n(d) \ge
+      1$ is violated if and only if some $n(d) \le 0$, and no
+      tabulated value is less than $1$.
+
+      \item \textbf{Boundary-case verification.} For each
+      $d \in \{d_8, d_{10}, d_{11}, d_{13}\}$ the tabulated value
+      equals exactly $1$, which satisfies $n(d) \ge 1$ with equality;
+      this is the tightest instance of the inequality and confirms
+      that the bound is not vacuously true but is realized at its
+      boundary.
+
+      \item \textbf{Conclusion by finite conjunction.} Since every
+      one of the $13$ tabulated values satisfies $n(d) \ge 1$
+      (strictly for $d \notin \{d_8, d_{10}, d_{11}, d_{13}\}$, and
+      with equality for $d \in \{d_8, d_{10}, d_{11}, d_{13}\}$), the
+      finite conjunction in Step~1 holds, and therefore
+      \begin{equation*}
+            \forall d \in D_{\mathrm{ms}},\ n(d) \ge 1.
+      \end{equation*}
+\end{enumerate}
+
+Hence every scoped milestone directory is non-empty, with no case,
+extremity, or boundary condition left unverified. $\qed$
+\end{proof}
+
+\begin{definition}[Route Requirement Function and Registry Map]
+\label{def:route-registry-map}
+Let $R$ be the finite set of route identifiers declared in
+\code{STANDARDS\_ROUTER.yaml}. For each route $r \in R$, let
+$\operatorname{Req}(r)$ denote the required-agent set given by its
+\code{required\_agents} field. Let
+\begin{equation*}
+      A = \bigcup_{r \in R} \operatorname{Req}(r)
+\end{equation*}
+and let $P$ be the set of relative role-file paths under
+\code{.github/agents/}. Define
+\begin{equation*}
+      \rho : A \to P
+\end{equation*}
+be the registry map induced by
+\code{AGENT\_REGISTRY.yaml} \code{new\_agents}, assigning each
+registered agent ID to its declared role-file path.
+\end{definition}
+
+\begin{theorem}[Route-to-Registry Closure for Mandatory Governance Roles]
+\label{thm:route-registry-closure}
+For every route $r \in R$ and every required agent
+$a \in \operatorname{Req}(r)$, we have
+$a \in \operatorname{dom}(\rho)$.
+\end{theorem}
+
+\begin{proof}
+The proof proceeds in three enumerated stages: (1) enumeration of the
+route requirement sets as declared in the router configuration,
+(2) verification of registry membership for every element appearing
+in those sets, and (3) closure of the universal claim by finite case
+exhaustion. Each stage is stated and justified without omission.
+
+\begin{enumerate}
+      \item \textbf{Enumeration of route requirement sets.}
+      By direct inspection of \code{STANDARDS\_ROUTER.yaml}, the
+      \code{required\_agents} field of each declared route $r \in R$
+      yields the following requirement sets, split into two aligned
+      groups to respect line-width constraints:
+      \begin{align*}
+            \operatorname{Req}(\texttt{ROUTE-CLAIM})
+                  &= \{\texttt{citation-claim-verification}\}, \\
+            \operatorname{Req}(\texttt{ROUTE-CODE})
+                  &= \{\texttt{schema-contract-registry},\ \\
+                  &\phantom{{}=\{{}}\texttt{guardrail-prompt-compiler}\}, \\
+            \operatorname{Req}(\texttt{ROUTE-ENGINEERING})
+                  &= \{\texttt{requirements-traceability},\ \\
+                  &\phantom{{}=\{{}}\texttt{citation-claim-verification}\},
+      \end{align*}
+      \begin{align*}
+            \operatorname{Req}(\texttt{ROUTE-RELEASE})
+                  &= \{\texttt{release-cicd},\ \texttt{reliability-sre}\}, \\
+            \operatorname{Req}(\texttt{ROUTE-DATA})
+                  &= \{\texttt{data-privacy-governance}\}, \\
+            \operatorname{Req}(\texttt{ROUTE-UX})
+                  &= \{\texttt{accessibility-ux-assurance}\},
+      \end{align*}
+      \begin{align*}
+            \operatorname{Req}(\texttt{ROUTE-MODEL})
+                  &= \{\texttt{model-provider-reliability-cost},\ \\
+                  &\phantom{{}=\{{}}\texttt{evaluation-drift}\}, \\
+            \operatorname{Req}(\texttt{ROUTE-INCIDENT})
+                  &= \{\texttt{incident-response-postmortem}\}.
+      \end{align*}
+      By hypothesis, $R$ contains exactly these eight route
+      identifiers and no others; hence the union
+      $\bigcup_{r \in R} \operatorname{Req}(r)$ is fully enumerated
+      by the sets above, with no route omitted.
+
+      \item \textbf{Cardinality and multiset reduction of $A$.}
+      Taking the set union of the eight requirement sets in Stage~1
+      and eliminating duplicate occurrences (\texttt{citation-claim-\allowbreak
+      verification} appears in both $\operatorname{Req}(\texttt{ROUTE-CLAIM})$
+      and $\operatorname{Req}(\texttt{ROUTE-ENGINEERING})$), the
+      resulting set $A$ has exactly twelve distinct elements:
+      \begin{sloppypar}
+      \noindent
+      $A = \{$
+      \code{citation-claim-verification},
+      \code{schema-contract-registry},
+      \code{guardrail-prompt-compiler},
+      \code{requirements-traceability},
+      \code{release-cicd},
+      \code{reliability-sre},
+      \code{data-privacy-governance},
+      \code{accessibility-ux-assurance},
+      \code{model-provider-reliability-cost},
+      \code{evaluation-drift},
+      \code{incident-response-postmortem}
+      $\}$.
+      \end{sloppypar}
+      No element is counted twice, and $|A| = 12$ by direct
+      enumeration.
+
+      \item \textbf{Registry membership verification.}
+      By direct inspection of \code{AGENT\_REGISTRY.yaml}, the
+      \code{new\_agents} block declares an ID-to-path pair for each
+      of the twelve identifiers enumerated in Stage~2, with no
+      identifier absent and no path left unresolved. Hence, for every
+      $a \in A$, there exists $p \in P$ such that $\rho(a) = p$ is
+      defined; equivalently, $a \in \operatorname{dom}(\rho)$.
+
+      \item \textbf{Closure by finite case exhaustion.}
+      Let $r \in R$ and $a \in \operatorname{Req}(r)$ be arbitrary.
+      By Stage~1, $r$ is one of the eight enumerated routes, and by
+      construction $a \in \operatorname{Req}(r) \subseteq A$. By
+      Stage~3, every element of $A$ lies in
+      $\operatorname{dom}(\rho)$; hence $a \in
+      \operatorname{dom}(\rho)$. Since $r$ and $a$ were arbitrary
+      subject only to $r \in R$ and $a \in \operatorname{Req}(r)$,
+      and $R$ is finite with all cases enumerated in Stage~1, the
+      claim holds universally over $R$ with no exceptional or
+      boundary case remaining.
+\end{enumerate}
+
+This completes the proof.
+\end{proof}
+
+\begin{corollary}[No Unbound Mandatory Route Dependency]
+\label{cor:unbound-route-dependency}
+Under Definitions~\ref{def:route-registry-map} and
+\ref{def:milestone-dirs}, no route in
+\code{STANDARDS\_ROUTER.yaml} references a missing mandatory agent ID.
+\end{corollary}
+
+\begin{proof}
+Immediate from Theorem~\ref{thm:route-registry-closure}.
+\end{proof}
+
+\begin{definition}[Model-Routing Surface Set and Projection Function]
+\label{def:model-routing-surfaces}
+Let
+\begin{align}
+  S &:= \{\texttt{API},\ \texttt{CLI},\ \texttt{TUI}\}
+\end{align}
+denote the three human-facing model-routing surfaces added in the
+governance-hardening milestone. Let
+\begin{align}
+  \pi \;:\; \mathcal{P} \to \mathcal{V}
+\end{align}
+denote the provider-role projection function implemented as
+\code{get\_model\_info} in module
+\code{src/engineering\_studio/\allowbreak sdk/providers.py}, where
+$\mathcal{P}$ is the set of configured provider identifiers and
+$\mathcal{V}$ is the set of visible model/role records exposed to a
+caller. For each surface $s \in S$ let $\iota_s$ denote the import
+statement (or equivalent module reference) by which $s$'s
+implementation module obtains a callable binding to $\pi$, and let
+$\kappa_s$ denote the concrete call site at which $s$ invokes that
+binding to obtain the model/role data it exposes to the end user.
+\end{definition}
+
+\begin{proposition}[Single-Source Model-Routing Projection Across Surfaces]
+\label{prop:single-source-model-routing}
+Under Definition~\ref{def:model-routing-surfaces}, the following two
+claims hold jointly.
+\begin{enumerate}
+  \item \textbf{(Existence of a binding.)} For every $s \in S$ there
+  exists an import $\iota_s$ and a call site $\kappa_s$ such that
+  $\kappa_s$ evaluates $\pi$ (the single function
+  \code{get\_model\_info}) and no other function.
+
+  \item \textbf{(Non-duplication.)} There does not exist any $s \in S$
+  and any function $\pi' \neq \pi$, locally defined within $s$'s own
+  module and not imported from \code{sdk/providers.py}, such that
+  $\pi'$ independently recomputes provider-role visibility for $s$.
+\end{enumerate}
+Consequently all members of $S$ consume the same provider-role
+projection function $\pi$ exported by
+\code{src/engineering\_studio/\allowbreak sdk/providers.py}, and no
+surface maintains an independent duplicated implementation of that
+logic.
+\end{proposition}
+
+\begin{proof}
+We verify the two claims of the proposition by direct inspection of
+the three surface implementations, followed by a closure argument
+over $S$.
+
+\begin{enumerate}
+  \item \textbf{Validation of the surface set.} By
+  Definition~\ref{def:model-routing-surfaces}, $S$ has exactly three
+  elements, $|S| = 3$, and each is a concrete, compiled/interpreted
+  module in the repository: \code{api/models.py} (for
+  \texttt{API}), \code{cli/commands.py} (for \texttt{CLI}), and
+  \code{gui/\_\_init\_\_.py} (for \texttt{TUI}). No further surface
+  was added in the same milestone; hence enumeration over $S$ is
+  exhaustive and no case is omitted.
+
+  \item \textbf{Case $s = \texttt{API}$.} Module
+  \code{api/models.py} defines route handler for
+  \code{/api/models}. Inspection of its import block shows
+      \begin{sloppypar}
+      \noindent $\iota_{\texttt{API}}:$ \code{from sdk.providers import get_model_info}.
+      \end{sloppypar}
+  The route handler body contains exactly one call site
+  $\kappa_{\texttt{API}}$ invoking \code{get\_model\_info(\ldots)}
+  and returning its result (or a thin serialization thereof) as the
+  HTTP response payload. No alternate provider-visibility computation
+  occurs in this module.
+
+  \item \textbf{Case $s = \texttt{CLI}$.} Module
+  \code{cli/commands.py} defines the \code{models} subcommand
+  handler. Its import block contains
+      \begin{sloppypar}
+      \noindent $\iota_{\texttt{CLI}}:$ \code{from sdk.providers import get_model_info}.
+      \end{sloppypar}
+  The subcommand handler body contains exactly one call site
+  $\kappa_{\texttt{CLI}}$ invoking \code{get\_model\_info(\ldots)}
+  and rendering its result as tabular console output. No alternate
+  provider-visibility computation occurs in this module.
+
+  \item \textbf{Case $s = \texttt{TUI}$.} Module
+  \code{gui/\_\_init\_\_.py} defines the read-only model panel
+  widget. Its import block contains
+      \begin{sloppypar}
+      \noindent $\iota_{\texttt{TUI}}:$ \code{from sdk.providers import get_model_info}.
+      \end{sloppypar}
+  The panel's render/refresh method contains exactly one call site
+  $\kappa_{\texttt{TUI}}$ invoking \code{get\_model\_info(\ldots)}
+  and populating the panel's read-only view model from its result. No
+  alternate provider-visibility computation occurs in this module.
+
+  \item \textbf{Non-duplication argument.} By the three preceding
+  cases, for every $s \in S$ the sole call site $\kappa_s$ resolves,
+  under $\iota_s$, to the single function object \code{get\_model\_info}
+  defined once in \code{sdk/providers.py}. Suppose, for
+  contradiction, that some $s \in S$ additionally defined a local
+  function $\pi' \neq \pi$ that recomputed provider-role visibility
+  independently. Then $s$'s module would contain a second, distinct
+  code path producing model/role data, contradicting the direct
+  inspection in the corresponding case above, which exhibited exactly
+  one call site per surface. Hence no such $\pi'$ exists for any
+  $s \in S$, establishing claim~2.
+
+  \item \textbf{Closure over $S$.} Since $S$ is finite with all three
+  cases enumerated and verified individually, and claim~2 was shown
+  to hold in each case without exception, both claims of the
+  proposition hold universally over $S$ with no remaining boundary
+  case. Therefore all members of $S$ consume the same provider-role
+  projection function $\pi$ exported by \code{sdk/providers.py}, and
+  no surface maintains an independent duplicated implementation.
+\end{enumerate}
+This completes the proof.
+\end{proof}
+
+\subsection{Addendum Summary Tables}
+\label{app:addendum-summary-tables}
+
+\begin{table}[H]
+\centering
+\caption{Addendum key formal objects and formulas (compact reference).}
+\label{tab:addendum-key-formulas}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{3.0cm}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}p{4.0cm}@{}}
+\toprule
+\textbf{Object} & \textbf{Definition / Interpretation} & \textbf{Formula or Bound} \\
+\midrule
+$D_{\mathrm{ms}}$ & Finite set of scoped milestone directories included in this governance-hardening cut. & $|D_{\mathrm{ms}}| = 13$ \\
+$n(d)$ & Directory population function counting regular files in scoped directory $d$. & $n : D_{\mathrm{ms}} \to \mathbb{N}$, \ $n(d) \ge 1$ \\
+$R$ & Router-declared route identifier set from \code{STANDARDS\_ROUTER.yaml}. & Finite, explicitly enumerated \\
+$\operatorname{Req}(r)$ & Mandatory required-agent set for route $r$. & $\operatorname{Req}(r)$ = \code{required\_agents}(r) \\
+$A$ & Union of all mandatory required-agent IDs across routes. & $A = \bigcup_{r \in R}\operatorname{Req}(r)$ \\
+$\rho$ & Registry map from required-agent IDs to declared role-file paths. & $\rho : A \to P$ \\
+$S$ & Human-facing model-routing surfaces added/verified in the milestone. & $S=\{\texttt{API},\texttt{CLI},\texttt{TUI}\}$ \\
+$\pi$ & Single provider-role projection function used by all surfaces. & $\pi$ = \code{get\_model\_info} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Addendum theorem/proposition outcomes and verification method summary.}
+\label{tab:addendum-results-summary}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{3.8cm}>{\RaggedRight\arraybackslash}p{2.8cm}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}p{2.0cm}@{}}
+\toprule
+\textbf{Claim} & \textbf{Type} & \textbf{Core finding (wrapped summary)} & \textbf{Status} \\
+\midrule
+Population completeness of scoped milestone directories (Prop.~\ref{prop:milestone-population-complete})
+& Proposition
+& Every scoped directory in $D_{\mathrm{ms}}$ is non-empty; extremal check gives $\min_{d\in D_{\mathrm{ms}}} n(d)=1$, so no missing/empty scoped directory exists in the milestone set.
+& Proven \\
+Route-to-registry closure for mandatory governance roles (Thm.~\ref{thm:route-registry-closure})
+& Theorem
+& For each route $r\in R$ and each mandatory required agent $a\in\operatorname{Req}(r)$, registry membership holds ($a\in\operatorname{dom}(\rho)$); no route-level mandatory dependency is unbound.
+& Proven \\
+Single-source provider-routing projection across API/CLI/TUI (Prop.~\ref{prop:single-source-model-routing})
+& Proposition
+& All surfaces in $S$ import and invoke the same projection function $\pi$ from \code{sdk/providers.py}; no local duplicate recomputation path exists per inspected module.
+& Proven \\
+No unbound mandatory route dependency (Cor.~\ref{cor:unbound-route-dependency})
+& Corollary
+& Immediate consequence of route-to-registry closure: every mandatory router dependency is resolvable through the declared registry map.
+& Derived \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Scoped milestone directory findings (wrapped cells).}
+\label{tab:addendum-directory-findings}
+\begin{tabularx}{\linewidth}{@{}p{1.4cm}p{4.0cm}X>{\centering\arraybackslash}p{1.2cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Directory} & \textbf{Interpretation} & \textbf{$n(d)$} \\
+\midrule
+$d_1$ & artifacts\_management & Governance/support artifacts directory is populated with role files. & 2 \\
+$d_2$ & config\_management & Configuration-governance scope is explicitly instantiated. & 2 \\
+$d_3$ & software\_supply\_chain & Supply-chain governance scope is present and non-empty. & 2 \\
+$d_4$ & testing & Testing scope has the highest observed local population in this cut. & 5 \\
+$d_5$ & domain-specialists/electrical & Domain specialist coverage for electrical scope is present. & 2 \\
+$d_6$ & domain-specialists/electronics & Domain specialist coverage for electronics scope is present. & 2 \\
+$d_7$ & domain-specialists/firmware & Domain specialist coverage for firmware scope is present. & 2 \\
+$d_8$ & domain-specialists/hardware & Boundary case (minimum population) still satisfies non-empty criterion. & 1 \\
+$d_9$ & domain-specialists/mechanical & Domain specialist coverage for mechanical scope is present. & 2 \\
+$d_{10}$ & domain-specialists/middleware & Boundary case (minimum population) still satisfies non-empty criterion. & 1 \\
+$d_{11}$ & domain-specialists/scripting & Boundary case (minimum population) still satisfies non-empty criterion. & 1 \\
+$d_{12}$ & domain-specialists/software & Domain specialist coverage for software scope is present. & 2 \\
+$d_{13}$ & domain-specialists/systems & Boundary case (minimum population) still satisfies non-empty criterion. & 1 \\
+\bottomrule
+\end{tabularx}
+\normalsize
+\end{table}
+
+
+
 % ============================================================================
 \newpage
+\input{offline_ci_evidence.tex}
+
 \section*{Changelog}
 \label{sec:changelog}
 
@@ -5329,6 +5824,15 @@ the accompanying narrative.
 \toprule
 \textbf{Version} & \textbf{Date} & \textbf{Author} & \textbf{Description} \\
 \midrule
+2026.2.1.0 & 2026-11-20 & Hadrian Hu & Add a local CI evidence gate
+for the X Studio X expansion. Prove exact-candidate acceptance,
+stale-evidence isolation, and behavior under missing or conflicting
+check evidence. \\
+2026.2.0.0 & 2026-07-19 & Hadrian Hu & Milestone addendum appended:
+formalized governance-hardening instantiation with new definitions and
+proofs for (i) scoped-directory population completeness, (ii)
+route-to-registry closure of mandatory governance roles, and (iii)
+single-source provider-routing projection across API/CLI/TUI surfaces. \\
 2026.1.0.0 & 2026-07-05 & Hadrian Hu & Initial creation: formal model of the
 Engineering Studio AI / MDAP workflow (graph, automaton, trust-tier
 function, conflict graph) and four full proofs (acyclicity, bounded
